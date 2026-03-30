@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Max Pain 분석 대시보드</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="background-effects">
+        <div class="glow glow-1"></div>
+        <div class="glow glow-2"></div>
+    </div>
+
+    <div class="container">
+        <header>
+            <h1>🎯 <span class="gradient-text">Max Pain</span> 프로</h1>
+            <p>미국 주식 전문 옵션 데이터 시각화 보드</p>
+        </header>
+
+        <div class="search-section">
+            <form id="search-form">
+                <div class="input-group">
+                    <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <input type="text" id="ticker-input" placeholder="티커 검색 (예: TSLA, AAPL)" autocomplete="off" required>
+                    <button type="submit" id="search-btn">조회</button>
+                </div>
+            </form>
+        </div>
+
+        <div id="loading" class="hidden">
+            <div class="spinner"></div>
+            <p>방대한 옵션 체인 데이터를 분석 중입니다...</p>
+        </div>
+
+        <div id="error-message" class="hidden alert"></div>
+
+        <div id="result-card" class="glass-card hidden">
+            <!-- Header & Expiry Dropdown -->
+            <div class="card-header">
+                <div class="header-left">
+                    <h2><span id="res-ticker" class="highlight-ticker">AAPL</span></h2>
+                    <span id="res-time" class="time-badge">2026-03-31 00:00:00</span>
+                </div>
+                <div class="header-right">
+                    <select id="expiry-select" class="dropdown">
+                        <!-- Options generated dynamically -->
+                    </select>
+                </div>
+            </div>
+
+            <!-- Tabs Navigation -->
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="tab-summary">📊 요약 지표</button>
+                <button class="tab-btn" data-tab="tab-chart">📈 물량 차트</button>
+                <button class="tab-btn" data-tab="tab-pcr">⚖️ 심리 분석</button>
+                <button class="tab-btn" data-tab="tab-iv">🌪️ 변동성</button>
+            </div>
+            
+            <div class="card-body">
+                <!-- Tab 1: Summary -->
+                <div id="tab-summary" class="tab-content active">
+                    <div class="data-grid">
+                        <div class="data-item">
+                            <span class="label">현재 주가</span>
+                            <span class="value" id="res-current-price">$0.00</span>
+                        </div>
+                        <div class="data-item">
+                            <span class="label">분석 만기일</span>
+                            <span class="value txt-blue" id="res-expiry">YYYY-MM-DD</span>
+                        </div>
+                        <div class="data-item highlight">
+                            <span class="label">Max Pain (기관 목표 목표가)</span>
+                            <span class="value txt-gradient" id="res-max-pain">$0.00</span>
+                        </div>
+                        <div class="data-item">
+                            <span class="label">괴리율 추정</span>
+                            <span class="value badge badge-neutral" id="res-disparity">0.00%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Chart -->
+                <div id="tab-chart" class="tab-content hidden">
+                    <h3 class="tab-title">미결제약정(OI) 방어선 차트</h3>
+                    <p class="tab-desc">현재가 위아래 20% 이내의 풋/콜옵션 미결제 물량을 시각화합니다.</p>
+                    <div class="chart-container">
+                        <canvas id="oiChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Tab 3: PCR -->
+                <div id="tab-pcr" class="tab-content hidden">
+                    <h3 class="tab-title">풋/콜 비율 (Put/Call Ratio)</h3>
+                    <p class="tab-desc">시장의 매수(콜) vs 매도(풋) 심리를 나타냅니다.</p>
+                    <div class="pcr-box">
+                        <div class="pcr-score">
+                            <span id="res-pcr-value" class="pcr-value">0.00</span>
+                            <span id="res-pcr-badge" class="badge">평가중</span>
+                        </div>
+                        <p id="res-pcr-text" class="pcr-explanation">로딩중...</p>
+                    </div>
+                </div>
+
+                <!-- Tab 4: IV -->
+                <div id="tab-iv" class="tab-content hidden">
+                    <h3 class="tab-title">내재 변동성 (Implied Volatility)</h3>
+                    <p class="tab-desc">옵션 만기일 전까지 주가가 얼마나 크게 출렁일지 보여주는 수치입니다.</p>
+                    <div class="iv-box">
+                        <div class="iv-score">
+                            <span id="res-iv-value" class="iv-value">0.00%</span>
+                        </div>
+                        <p class="pcr-explanation">수치가 높을수록 만기일 전 갑작스러운 큰 폭등/폭락의 가능성이 큽니다.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card-footer">
+                <p class="disclaimer">전문가용 4대 지표 교차 분석: ① Max Pain (방향), ② 차트 (지지/저항선), ③ PCR (시장 심리), ④ IV (가격 변동성)</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
